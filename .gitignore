@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+bugs.db
+venv/
+.venv/
+.env

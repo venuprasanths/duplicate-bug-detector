@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BugGroup — Duplicate Bug Report Detection</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- ============ SIDEBAR ============ -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">🐞</div>
+        <div>
+          <h1>BugGroup</h1>
+          <p>Duplicate Detection</p>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-page="dashboard"><span>▦</span> Dashboard</button>
+        <button class="nav-item" data-page="report"><span>＋</span> Report Bug</button>
+        <button class="nav-item" data-page="bugs"><span>☰</span> Bug Reports <em id="navBugCount" class="nav-count"></em></button>
+        <button class="nav-item" data-page="groups"><span>🗂</span> Duplicate Groups <em id="navGroupCount" class="nav-count"></em></button>
+        <button class="nav-item" data-page="analytics"><span>📊</span> Analytics</button>
+        <button class="nav-item" data-page="how"><span>⚙</span> How It Works</button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="side-stat"><b id="sideDupes">–</b><small>duplicates caught</small></div>
+        <button id="resetBtn" class="ghost-btn">↺ Reset demo data</button>
+        <p class="stack-note">TF-IDF · FastAPI · SQLite · Docker</p>
+      </div>
+    </aside>
+
+    <!-- ============ MAIN ============ -->
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2 id="pageTitle">Dashboard</h2>
+          <p id="pageSub">Similar bug reports, grouped automatically.</p>
+        </div>
+        <button class="primary-btn small" onclick="showPage('report')">＋ Report a bug</button>
+      </header>
+
+      <!-- ===== PAGE: DASHBOARD ===== -->
+      <section class="page active" id="page-dashboard">
+        <div class="stats">
+          <div class="stat-card"><span class="stat-icon indigo">🐞</span><div><span class="stat-num" id="statTotal">–</span><span class="stat-label">Total bug reports</span></div></div>
+          <div class="stat-card"><span class="stat-icon violet">🗂</span><div><span class="stat-num" id="statGroups">–</span><span class="stat-label">Duplicate groups</span></div></div>
+          <div class="stat-card"><span class="stat-icon red">⧉</span><div><span class="stat-num" id="statDupes">–</span><span class="stat-label">Duplicates caught</span></div></div>
+          <div class="stat-card"><span class="stat-icon green">◐</span><div><span class="stat-num" id="statOpen">–</span><span class="stat-label">Open bugs</span></div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h3>Recent bug reports</h3><button class="link-btn" onclick="showPage('bugs')">View all →</button></div>
+            <div id="recentBugs" class="bug-list"></div>
+          </div>
+          <div class="col-stack">
+            <div class="card">
+              <div class="card-head"><h3>Bugs by module</h3><button class="link-btn" onclick="showPage('analytics')">Analytics →</button></div>
+              <div id="dashModuleBars"></div>
+            </div>
+            <div class="card verdict-card">
+              <h3>How the verdict works</h3>
+              <p><span class="dot red"></span><b>55% or more</b> — Duplicate, added to the same group</p>
+              <p><span class="dot amber"></span><b>32% – 55%</b> — Possible duplicate, grouped for review</p>
+              <p><span class="dot green"></span><b>Below 32%</b> — New bug, new group created</p>
+              <button class="link-btn" onclick="showPage('how')">See the full algorithm →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== PAGE: REPORT ===== -->
+      <section class="page" id="page-report">
+        <div class="grid-2 report-grid">
+          <div class="card">
+            <h3>Report a bug</h3>
+            <p class="hint">Start typing — the live checker on the right searches for duplicates before you even submit.</p>
+            <form id="bugForm">
+              <label>Title *
+                <input name="title" id="fTitle" required maxlength="160" placeholder="e.g. Login button not working" />
+              </label>
+              <label>Description *
+                <textarea name="description" id="fDesc" required rows="5" maxlength="2000"
+                  placeholder="What happened? What did you expect? Steps to reproduce…"></textarea>
+              </label>
+              <div class="row">
+                <label>Module
+                  <select name="module">
+                    <option>Login</option><option>Payment</option><option>Dashboard</option>
+                    <option>Profile</option><option>Search</option><option>Other</option>
+                  </select>
+                </label>
+                <label>Severity
+                  <select name="severity">
+                    <option>Low</option><option selected>Medium</option>
+                    <option>High</option><option>Critical</option>
+                  </select>
+                </label>
+              </div>
+              <label>Your name
+                <input name="reporter" maxlength="60" placeholder="e.g. Gogul" />
+              </label>
+              <button type="submit" class="primary-btn" id="submitBtn">Submit &amp; check for duplicates</button>
+            </form>
+            <div id="result" class="result hidden"></div>
+          </div>
+
+          <div class="card live-card">
+            <h3>🔎 Live duplicate check</h3>
+            <p class="hint">TF-IDF similarity against every existing report, updated as you type.</p>
+            <div id="liveCheck"><p class="empty">Type a title or description to see matching bugs here.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== PAGE: BUGS ===== -->
+      <section class="page" id="page-bugs">
+        <div class="card">
+          <div class="filters">
+            <input id="search" type="search" placeholder="🔍 Search title or description…" />
+            <select id="moduleFilter">
+              <option value="">All modules</option>
+              <option>Login</option><option>Payment</option><option>Dashboard</option>
+              <option>Profile</option><option>Search</option><option>Other</option>
+            </select>
+            <select id="statusFilter">
+              <option value="">All statuses</option>
+              <option>Open</option><option>Fixed</option><option>Duplicate</option>
+            </select>
+            <select id="severityFilter">
+              <option value="">All severities</option>
+              <option>Low</option><option>Medium</option><option>High</option><option>Critical</option>
+            </select>
+          </div>
+          <p class="hint" id="bugCountLine"></p>
+          <div id="bugList" class="bug-list tall"></div>
+        </div>
+      </section>
+
+      <!-- ===== PAGE: GROUPS ===== -->
+      <section class="page" id="page-groups">
+        <p class="page-intro">Every group below is <b>one real issue</b> reported more than once. Developers fix it once — every report in the group is covered.</p>
+        <div id="groupList" class="groups-grid"></div>
+      </section>
+
+      <!-- ===== PAGE: ANALYTICS ===== -->
+      <section class="page" id="page-analytics">
+        <div class="stats stats-3">
+          <div class="stat-card"><span class="stat-icon red">%</span><div><span class="stat-num" id="anaRate">–</span><span class="stat-label">of reports are duplicates</span></div></div>
+          <div class="stat-card"><span class="stat-icon indigo">⧉</span><div><span class="stat-num" id="anaDupes">–</span><span class="stat-label">duplicate reviews avoided</span></div></div>
+          <div class="stat-card"><span class="stat-icon green">⏱</span><div><span class="stat-num" id="anaHours">–</span><span class="stat-label">developer hours saved (est.)</span></div></div>
+        </div>
+        <div class="grid-3">
+          <div class="card"><h3>Bugs by module</h3><div id="anaModule"></div></div>
+          <div class="card"><h3>Bugs by severity</h3><div id="anaSeverity"></div></div>
+          <div class="card"><h3>Bugs by status</h3><div id="anaStatus"></div></div>
+        </div>
+        <div class="card">
+          <h3>Most similar bug pairs</h3>
+          <p class="hint">The closest matches in the whole database, by TF-IDF cosine similarity.</p>
+          <div id="anaPairs"></div>
+        </div>
+      </section>
+
+      <!-- ===== PAGE: HOW IT WORKS ===== -->
+      <section class="page" id="page-how">
+        <div class="steps">
+          <div class="step card"><span class="step-num">1</span><h3>Preprocess</h3>
+            <p>The report text is lowercased, punctuation and stopwords are removed, and synonyms are normalised — <i>unable / cannot → not</i>, <i>responding → working</i>, <i>sign in → login</i>, <i>crashes / freezes → crash</i>.</p></div>
+          <div class="step card"><span class="step-num">2</span><h3>TF-IDF vectors</h3>
+            <p>Each report becomes a numeric vector. Rare, meaningful words like <i>login</i> or <i>checkout</i> get a higher weight than common words.</p></div>
+          <div class="step card"><span class="step-num">3</span><h3>Cosine similarity</h3>
+            <p>The new report's vector is compared with every existing report. The score runs from 0% (nothing in common) to 100% (identical).</p></div>
+          <div class="step card"><span class="step-num">4</span><h3>Group automatically</h3>
+            <p>≥55% joins the duplicate's group, 32–55% is grouped for review, below 32% starts a new group. Developers review each issue once.</p></div>
+        </div>
+
+        <div class="card">
+          <h3>System architecture</h3>
+          <div class="arch">
+            <div class="arch-box"><b>Frontend</b><small>HTML · CSS · JavaScript<br>6 pages, live duplicate check</small></div>
+            <div class="arch-arrow">→<small>REST API</small></div>
+            <div class="arch-box"><b>Backend</b><small>Python · FastAPI<br>scikit-learn TF-IDF</small></div>
+            <div class="arch-arrow">→<small>SQL</small></div>
+            <div class="arch-box"><b>Database</b><small>SQLite<br>bugs · similarities</small></div>
+            <div class="arch-arrow">→<small>runs in</small></div>
+            <div class="arch-box docker"><b>Docker</b><small>One container<br>localhost:8000</small></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Problem</h3>
+            <p class="body-text">Software teams receive multiple bug reports describing the same issue in different words. Developers waste time reading, triaging and closing duplicates instead of fixing bugs.</p>
+          </div>
+          <div class="card">
+            <h3>Solution</h3>
+            <p class="body-text">BugGroup checks every new report against all existing reports the moment it is submitted, shows the similarity percentage, and groups reports of the same issue together — automatically.</p>
+          </div>
+        </div>
+      </section>
+
+      <footer>BugGroup · Duplicate Bug Report Detection System · TF-IDF + Cosine Similarity</footer>
+    </main>
+  </div>
+
+  <!-- Bug detail modal -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal()">✕</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
